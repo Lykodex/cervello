@@ -1,0 +1,186 @@
+"""Command line of setup (``install``,
+``uninstall``).
+
+::
+
+    python -m engine.setup --vault "<full path>" [--plan] [--json] [--force] [--proceed]
+                           [--inherit-workspace] [--upgrade-from <version>] [--client <id>]...
+                           [--codex-writable]
+    python -m engine.setup --vault "<full path>" --uninstall [--plan] [--json] [--force] [--keep-machine]
+
+Run from the unpacked package folder (manual installation, no agent) or from
+the vault's entry file (``install``, ``uninstall``). Without ``--client`` the
+client is told by the environment of the agent's shell
+(``spec.CLIENT_ENVIRONMENT``); without a mark either, an installed vault
+keeps its clients and a new one gets Claude Code. ``--client`` may be given
+more than once; the clients already set up in the vault stay set up.
+``--codex-writable``: the user said yes to this computer's workspace in
+Codex's writable folders (the vault's ``.codex/config.toml``); without it
+no Codex setting is written and the closing message shows the lines. Output: Italian lines a
+person can read; ``--json`` gives one JSON object instead. Exit status:
+:data:`engine.setup.install.EXIT_CODES` (2: usage).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from typing import Mapping, Optional, Sequence
+
+from engine import health, naming, paths
+from engine.lang import install_words
+from engine.settings import Notice
+from engine.clients import spec
+from engine.setup import install as inst
+from engine.setup import remove as rem
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:  # usage errors: exit status 2, no traceback
+        self.print_usage(sys.stderr)
+        sys.stderr.write(message + "\n")
+        raise SystemExit(inst.USAGE_EXIT)
+
+
+def parser() -> argparse.ArgumentParser:
+    p = _Parser(prog="python -m engine.setup", add_help=True)
+    p.add_argument("--vault", required=True)
+    p.add_argument("--plan", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--force", action="store_true")
+    p.add_argument("--proceed", action="store_true")
+    p.add_argument("--inherit-workspace", action="store_true")
+    p.add_argument("--upgrade-from")
+    p.add_argument("--client", action="append", choices=sorted(spec.HOOKS))
+    p.add_argument("--uninstall", action="store_true")
+    p.add_argument("--keep-machine", action="store_true")
+    p.add_argument("--codex-writable", action="store_true")
+    return p
+
+
+def _line(key: str, **params) -> str:
+    return health.render(Notice(key, params))
+
+
+def human(report: inst.Report) -> str:
+    """The Italian text of a report (readable; the closing
+    message says where, which client, what is left to do, the permission
+    suggestion)."""
+    lines: list[str] = []
+    removing = report.command == rem.UNINSTALL
+    titles = ({inst.PLAN: "setup.remove_plan_title", inst.DONE: "setup.removed_title",
+               inst.UNCHANGED: "setup.remove_nothing", inst.STOPPED: "setup.remove_stopped_title",
+               inst.BUSY: "setup.remove_stopped_title", inst.ERROR: "setup.error_title"} if removing else
+              {inst.PLAN: "setup.plan_title", inst.DONE: "setup.done_title", inst.UNCHANGED: "setup.unchanged_title",
+               inst.STOPPED: "setup.stopped_title", inst.BUSY: "setup.stopped_title",
+               inst.ERROR: "setup.error_title"})
+    lines.append(_line(titles[report.status], vault=report.vault))
+    for notice in report.findings:
+        lines.append("! " + health.render(notice))
+    if report.status == inst.STOPPED and any(inst.asks(n) for n in report.findings):
+        lines.append(_line("setup.stop_ask"))
+    shown = [s for s in report.steps if s.action != inst.SAME or report.status == inst.PLAN]
+    if report.status in (inst.PLAN, inst.DONE, inst.ERROR):
+        # the plan in the infinitive, the result in the participle
+        words = install_words.ACTIONS_PLAN_IT if report.status == inst.PLAN else install_words.ACTIONS_DONE_IT
+        for step in shown:
+            if step.run is None and step.action == inst.SAME and report.status != inst.PLAN:
+                continue
+            if step.kind in ("skill", "hooks") and step.action == inst.SAME and "," in step.path:
+                continue
+            lines.append(_line("setup.step", action=words.get(step.action, step.action), path=step.path))
+    for notice in report.notices:
+        lines.append(health.render(notice))
+    if report.ignore_suggestion and report.status in (inst.PLAN, inst.DONE, inst.UNCHANGED):
+        lines.append(health.render(report.ignore_notice()))
+    if not removing and report.status in (inst.DONE, inst.UNCHANGED, inst.PLAN):
+        ids = list(dict.fromkeys(report.clients or [report.client]))
+        for client_id in ids:
+            lines.append(_line("setup.closing_client", client=inst.client_name(client_id),
+                               path=spec.get(client_id).hook_registry_file))
+        lines.append(_line("setup.closing_python", path=report.interpreter, version=report.interpreter_version))
+        # the client's own trust step and permission advice
+        for client_id in ids:
+            lines.append(_line(CLOSING_STEPS.get(client_id, "setup.closing_steps")))
+        lines += codex_writable_lines(report)
+        lines.append(_line("setup.closing_health", entry=naming.ENTRY_FILE))  # once, for every client
+        for client_id in ids:
+            lines.append(_line(CLOSING_PERMISSION.get(client_id, "setup.closing_permission"),
+                               entry=naming.ENTRY_FILE))
+    return "\n".join(lines) + "\n"
+
+
+def codex_writable_lines(report: inst.Report) -> list[str]:
+    """Codex's writable folders in the plan and the closing message. The
+    plan shows the whole text setup would write (the user's own folders
+    copied in, and why) before the user is asked; without the yes the
+    closing message says what to add and where, and suggests
+    ``--codex-writable`` only when setup can write it."""
+    writable = report.codex_writable
+    if writable is None:
+        return []
+    if writable["state"] in (health.WRITABLE_PROJECT, health.WRITABLE_USER):
+        return [_line("setup.closing_codex_writable", folder=writable["folder"])]
+    advice = [health.render(n) for n in health.writable_advice(writable)]
+    if writable["state"] == "planned":
+        return [_line("setup.plan_codex_writable", folder=writable["folder"])] + advice
+    if report.status == inst.PLAN and writable["settable"]:
+        return [_line("setup.plan_codex_writable_ask", folder=writable["folder"])] + advice
+    out = [_line("setup.closing_codex_writable_missing", folder=writable["folder"])] + advice
+    if writable["settable"]:
+        out.append(_line("setup.closing_codex_writable_rerun"))
+    return out
+
+
+# client id -> the closing lines that speak of that client (Claude Code: the
+# general ones)
+CLOSING_STEPS = {"antigravity": "setup.closing_steps_antigravity", "codex": "setup.closing_steps_codex"}
+CLOSING_PERMISSION = {"antigravity": "setup.closing_permission_antigravity",
+                      "codex": "setup.closing_permission_codex"}
+
+
+def chosen_clients(given: Optional[Sequence[str]], vault: str,
+                   environ: Optional[Mapping[str, str]] = None) -> list[spec.ClientSpec]:
+    """``--client`` as given; otherwise the clients the environment marks;
+    otherwise those installed in the vault; otherwise Claude Code."""
+    if given:
+        return [spec.get(c) for c in dict.fromkeys(given)]
+    found = inst.detect_clients(environ)
+    if found:
+        return found
+    try:
+        from engine import fsio
+        from engine.setup import managed
+        gate = fsio.Gate(vault)
+        registry = managed.read(gate) or managed.read(gate, paths.shared_registry_relpath())
+    except (OSError, ValueError):
+        registry = None
+    installed = inst.installed_clients(registry)
+    return [spec.get(c) for c in installed] or [spec.CLAUDE_CODE]
+
+
+def main(argv: Optional[Sequence[str]] = None, *, interpreter: Optional[str] = None,
+         environ: Optional[Mapping[str, str]] = None) -> int:
+    """``interpreter``: the path to record when the installer restarted on
+    a Python it found (as found, links not resolved); default: this one.
+    ``environ``: for tests (the client's marks)."""
+    args = parser().parse_args(list(sys.argv[1:] if argv is None else argv))
+    clients = chosen_clients(args.client, args.vault, environ) if os.path.isdir(args.vault) else \
+        [spec.get(c) for c in (args.client or [spec.CLAUDE_CODE.id])]
+    client = clients[0]
+    if args.uninstall:
+        report = rem.uninstall(args.vault, plan=args.plan, keep_machine=args.keep_machine, force=args.force,
+                               client=client)
+    else:
+        report = inst.install(args.vault, plan=args.plan, upgrade_from=args.upgrade_from, force=args.force,
+                              proceed=args.proceed, inherit=args.inherit_workspace, client=client,
+                              also=clients[1:], interpreter=interpreter, codex_writable=args.codex_writable)
+    out = sys.stdout.buffer
+    if args.json:
+        out.write((json.dumps(report.as_json(), ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+    else:
+        out.write(human(report).encode("utf-8"))
+    out.flush()
+    return report.exit_code
