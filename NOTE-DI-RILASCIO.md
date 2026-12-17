@@ -1,5 +1,11 @@
 # Note di rilascio
 
+## 1.0.1 (2026-12-17)
+
+- Nel README c'è una nuova sezione in cima, «Inizia in tre passi», con il messaggio da incollare nella chat con l'agente. Il messaggio ora è suddiviso in più righe, così si legge senza scorrere di lato. I dettagli dell'installazione restano più sotto.
+- Il giorno della pubblicazione della 1.0.0 abbiamo installato Cervello dal repository pubblico in un vault di prova, seguendo le istruzioni del README: l'agente ha scaricato e verificato il pacchetto, ha installato Cervello e, in una nuova sessione, ha ritrovato le informazioni salvate.
+- Il funzionamento di Cervello non cambia: se hai la 1.0.0, puoi aggiornare quando vuoi.
+
 ## 1.0.0 (2026-12-17) — prima versione pubblica
 
 Cervello dà una memoria agli agenti di intelligenza artificiale che lavorano in una cartella di note Markdown, il vault. La memoria sta nella tua cartella, in normali file Markdown. Come si installa e come si usa: [README](https://github.com/Lykodex/cervello/blob/main/README.md).

@@ -6,11 +6,27 @@
 
 Cervello dà una memoria agli agenti di intelligenza artificiale che lavorano tra le tue note Markdown. La memoria è fatta di normali file di testo nella tua cartella: li leggi e li correggi come preferisci, e Cervello in sé non manda le tue note da nessuna parte (cosa arriva al modello lo spiega la sezione [Riservatezza](#riservatezza-cosa-fa-e-cosa-non-fa)).
 
+![Due nuove sessioni a confronto, con la stessa domanda: «Ciao, da dove riprendiamo?». Senza Cervello l'agente riparte da quello che trova sul disco. Con Cervello riassume l'ultima sessione, dice qual è il prossimo passo ed elenca gli argomenti aperti con le scadenze.](immagini/confronto.png)
+
+## Inizia in tre passi
+
+1. Scegli la cartella delle note: una nuova oppure una che contiene già le tue note (per esempio un vault di Obsidian).
+2. Aprila nel client che usi (Claude Code, Antigravity o Codex).
+3. Incolla questo messaggio:
+
+```text
+Voglio usare Cervello in questa cartella. Controlla se c'è già.
+Se c'è, limitati ad aggiornarlo senza toccare le mie note. Altrimenti installalo qui.
+In entrambi i casi leggi e segui le istruzioni su
+https://raw.githubusercontent.com/Lykodex/cervello/main/INSTALLA.md.
+Quando hai finito, verifichiamo insieme che la memoria funzioni.
+```
+
+L'agente ti mostra prima cosa farà, senza cambiare niente, poi installa Cervello e alla fine controlla con te che la memoria funzioni. Serve un Mac; se manca Python 3.11 o più recente, l'agente ti aiuta a installarlo. Più sotto, in [Installazione](#installazione), trovi i requisiti, la descrizione passo per passo di ciò che fa l'agente e le istruzioni per l'installazione manuale.
+
 ## Che cos'è
 
 Cervello si installa in una cartella di note Markdown, che qui chiamiamo **vault**, e lavora con il client che usi (Claude Code, Antigravity, Codex).
-
-![Due nuove sessioni a confronto, con la stessa domanda: «Ciao, da dove riprendiamo?». Senza Cervello l'agente riparte da quello che trova sul disco. Con Cervello riassume l'ultima sessione, dice qual è il prossimo passo ed elenca gli argomenti aperti con le scadenze.](immagini/confronto.png)
 
 - **All'apertura di una sessione** l'agente sa già chi sei, quali regole deve seguire, dove eravate rimasti e quali argomenti sono ancora aperti, prima che tu scriva qualcosa (in Antigravity insieme al tuo primo messaggio).
 - **Mentre parli**, le parti delle tue note che riguardano il messaggio gli arrivano da sole, con il percorso del file da cui vengono. Se nel vault non c'è niente sull'argomento, non arriva niente.
@@ -83,15 +99,7 @@ Lo stesso vault può essere collegato a più client insieme.
 
 ### La strada consigliata: installazione con l'agente
 
-1. Scegli la cartella che farà da vault: una nuova, oppure una che contiene già le tue note (per esempio un vault di Obsidian).
-2. Aprila nel client che usi (Claude Code, Antigravity o Codex).
-3. Incolla questo messaggio:
-
-```text
-Voglio usare Cervello in questa cartella. Controlla se c'è già. Se c'è, limitati ad aggiornarlo senza toccare le mie note. Altrimenti installalo qui. In entrambi i casi leggi e segui le istruzioni su https://raw.githubusercontent.com/Lykodex/cervello/main/INSTALLA.md. Quando hai finito, verifichiamo insieme che la memoria funzioni.
-```
-
-A questo punto l'agente segue [INSTALLA.md](INSTALLA.md). In breve: cerca una versione compatibile di Python, scarica il pacchetto dalla [pagina delle versioni][versioni] e ne verifica l'integrità, poi ti racconta cosa farà (è solo un'anteprima, non cambia niente) e installa; se Cervello c'è già, lo aggiorna. A te chiede di confermare nel client che ti fidi della cartella e di aprire una nuova sessione; se `Memoria/Core.md` è vuoto ti fa qualche domanda per conoscerti. Prima di finire salva un'informazione di prova: nella sessione nuova gliela chiedi e, tornando alla prima, gli dici se l'ha ritrovata. Solo a quel punto l'installazione è conclusa. Le impostazioni dei permessi del client restano intatte: le conferme le dai tu. E se nel vault trova le tracce di un altro sistema di memoria, si ferma e ti chiede come vuoi procedere.
+Per installare Cervello, segui i [tre passi](#inizia-in-tre-passi) descritti all'inizio: scegli la cartella, aprila nel client e incolla il messaggio. A questo punto l'agente segue [INSTALLA.md](INSTALLA.md). In breve: cerca una versione compatibile di Python, scarica il pacchetto dalla [pagina delle versioni][versioni] e ne verifica l'integrità, poi ti racconta cosa farà (è solo un'anteprima, non cambia niente) e installa; se Cervello c'è già, lo aggiorna. A te chiede di confermare nel client che ti fidi della cartella e di aprire una nuova sessione; se `Memoria/Core.md` è vuoto ti fa qualche domanda per conoscerti. Prima di finire salva un'informazione di prova: nella sessione nuova gliela chiedi e, tornando alla prima, gli dici se l'ha ritrovata. Solo a quel punto l'installazione è conclusa. Le impostazioni dei permessi del client restano intatte: le conferme le dai tu. E se nel vault trova le tracce di un altro sistema di memoria, si ferma e ti chiede come vuoi procedere.
 
 <details>
 <summary><strong>Voglio farlo da me, senza agente</strong></summary>
@@ -217,7 +225,7 @@ Il codice dei progetti non entra nel vault. Perché il lavoro fatto in un'altra 
 ## Aggiornare e tornare indietro
 
 - **Controllare:** `python3 cervello.py upgrade --check --human` dice se c'è una versione nuova e non installa nulla. Se la rete non risponde ti dice che non lo sa, mai che sei aggiornato. Una volta al giorno il controllo parte anche da solo: se c'è una versione nuova, o se quella installata è stata ritirata, all'apertura di una sessione l'agente ne viene avvisato, e lo trovi anche nel rapporto di salute.
-- **Aggiornare:** prima il piano (`upgrade --plan --human`, file per file, compresi i passi che trasformano dati già scritti), poi `upgrade --human`, oppure un doppio clic su `Aggiorna-cervello.command`. Puoi anche chiedere all'agente «aggiorna cervello», o incollargli di nuovo il [messaggio d'installazione](#la-strada-consigliata-installazione-con-lagente): se Cervello c'è già, lo aggiorna.
+- **Aggiornare:** prima il piano (`upgrade --plan --human`, file per file, compresi i passi che trasformano dati già scritti), poi `upgrade --human`, oppure un doppio clic su `Aggiorna-cervello.command`. Puoi anche chiedere all'agente «aggiorna cervello», o incollargli di nuovo il [messaggio d'installazione](#inizia-in-tre-passi): se Cervello c'è già, lo aggiorna.
 - **Cosa cambia:** solo il motore, il blocco di istruzioni, le copie delle skill e gli hook. Le note, i file di memoria, i registri di lavoro, le impostazioni del vault e le aggiunte alle skill restano come sono.
 - **Durante l'aggiornamento** gli hook continuano a lavorare con la versione attiva; un comando lanciato in quel momento può rispondere che nel vault è in corso un'altra scrittura: riprova poco dopo.
 - **Se si interrompe a metà**, il rapporto di salute e gli avvisi all'apertura lo dicono finché non lo riprendi (`resume --human`) o lo annulli (`revert --human`). Nel frattempo la memoria continua ad arrivare per intero.
