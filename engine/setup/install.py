@@ -38,7 +38,7 @@ from engine import formats, fsio, health, lang, naming, paths, renames, settings
 from engine.clients import spec
 from engine.lang import health_words, install_words
 from engine.settings import Notice
-from engine.setup import assets, block, codex_config, detect, managed, starters
+from engine.setup import assets, block, claude_permission, codex_config, detect, managed, starters
 from engine.setup import entry as entry_mod
 from engine.setup import hooks as hook_reg
 from engine.upgrade import shortcut
@@ -118,6 +118,11 @@ class Report:
     # workspace ("project", "user", "planned", "missing", "unknown"), the
     # folder, the settings file and the lines to add (closing message)
     codex_writable: Optional[dict] = None
+    # Claude Code only: its allow rules for our commands ("present", "added",
+    # "planned", "missing", "partial": one of them there, "unsettable"), and
+    # the rules not there before this run; None without Claude Code
+    claude_allow: Optional[str] = None
+    claude_allow_missing: list[str] = field(default_factory=list)
 
     @property
     def exit_code(self) -> int:
@@ -138,7 +143,8 @@ class Report:
                 "ignore_optional": list(self.ignore_optional),
                 "ignore_suggestion_message": render(self.ignore_notice())["message"]
                 if self.ignore_suggestion else None,
-                "codex_writable": self.codex_writable}
+                "codex_writable": self.codex_writable, "claude_allow": self.claude_allow,
+                "claude_allow_missing": list(self.claude_allow_missing)}
 
     def ignore_notice(self) -> Notice:
         return health.ignore_notice(self.ignore_suggestion, self.ignore_optional)
@@ -309,6 +315,9 @@ class _Context:
     clients: tuple[spec.ClientSpec, ...] = ()  # every client to set up: ``client`` first, then those installed
     new_clients: tuple[str, ...] = ()  # ids not installed before (another system's hooks are looked for)
     codex_writable: bool = False  # the user said yes: the workspace goes into Codex's writable folders
+    claude_allow: bool = False  # the user said yes: Claude Code's allow rule for our commands
+    claude_allow_state: Optional[str] = None  # see Report.claude_allow
+    claude_allow_missing: tuple[str, ...] = ()  # the rules not there before this run
 
     def reg(self, path: str, kind: Optional[str] = None) -> Optional[managed.Entry]:
         if self.registry is None or not self.registry.readable:
@@ -553,6 +562,9 @@ def _client_hooks_steps(ctx: _Context, client: spec.ClientSpec) -> list[Step]:
     if found is not None and not hook_reg.well_formed(current, client.id):
         return [Step("hooks", rel, CONFLICT, notice=Notice("setup.hooks_unreadable", {"path": rel}))]
     document = hook_reg.merged(current, ctx.interpreter, ctx.root, client.id)
+    allow_changed = False
+    if client.id == spec.CLAUDE_CODE.id:
+        allow_changed, document = _claude_allow(ctx, rel, current if isinstance(current, dict) else {}, document)
     old_print = hook_reg.ours_print(current, client.id) if isinstance(current, dict) else None
     new_print = hook_reg.ours_print(document, client.id)
     known = ctx.reg(rel, managed.HOOKS)
@@ -566,7 +578,7 @@ def _client_hooks_steps(ctx: _Context, client: spec.ClientSpec) -> list[Step]:
     if found is None:
         text = hook_reg.dump(document)
         return [Step("hooks", rel, CREATE, run=lambda: _check(ctx.gate.create(rel, text), rel))]
-    if old_print == new_print:
+    if old_print == new_print and not allow_changed:
         return [Step("hooks", rel, SAME)]
     if old_print is not None and known is not None and old_print != known.fingerprint and not ctx.force:
         ctx.entries.pop()
@@ -577,6 +589,37 @@ def _client_hooks_steps(ctx: _Context, client: spec.ClientSpec) -> list[Step]:
         # Codex runs a changed hook only once it is approved again, and says nothing (0.12.5)
         ctx.notices.append(Notice("setup.codex_hooks_changed", {}))
     return [Step("hooks", rel, WRITE, run=lambda: _check(ctx.gate.write(rel, text, expected=expected), rel))]
+
+
+def _claude_allow(ctx: _Context, rel: str, current: dict, document: dict) -> tuple[bool, dict]:
+    """Claude Code's allow rules for our commands and their request files
+    (``claude_permission``): added only with the user's yes. The registry
+    entry lists the rules setup added; each stays ours as long as it is in
+    the file, so an upgrade keeps it, a rule the user took out is not put
+    back, and removal takes out only these. A rule the user wrote is theirs:
+    kept, never recorded. Returns (the document changes, the document)."""
+    known = ctx.reg(rel, managed.PERMISSION)
+    there = claude_permission.allowed(current)
+    owned = [r for r in claude_permission.decode(known.fingerprint) if r in there] if known is not None else []
+    missing = [r for r in claude_permission.rules() if r not in there]
+    ctx.claude_allow_missing = tuple(missing)
+    added: list[str] = []
+    if not missing:
+        ctx.claude_allow_state = "present"
+    elif not ctx.claude_allow:
+        ctx.claude_allow_state = "partial" if there else "missing"
+    elif not claude_permission.settable(document):
+        ctx.claude_allow_state = "unsettable"
+        ctx.notices.append(Notice("setup.claude_allow_unsettable", {
+            "path": rel, "rules": claude_permission.shown(missing, install_words.AND)}))
+    else:
+        ctx.claude_allow_state = "added"  # the closing message says it (plan and result)
+        added = missing
+        document = claude_permission.with_rules(document, added)
+    if owned or added:
+        ctx.entries.append(managed.Entry(rel, managed.PERMISSION, claude_permission.encode(owned + added), False,
+                                         spec.CLAUDE_CODE.id))
+    return bool(added), document
 
 
 # --- Codex's writable folders (only when the user said yes) --------------------
@@ -1021,7 +1064,7 @@ def install(vault: str, *, plan: bool = False, upgrade_from: Optional[str] = Non
             also: Sequence[spec.ClientSpec] = (),
             interpreter: Optional[str] = None, interpreter_version: Optional[str] = None,
             package: Optional[str] = None, now: Optional[datetime.datetime] = None,
-            codex_writable: bool = False) -> Report:
+            codex_writable: bool = False, claude_allow: bool = False) -> Report:
     """Install (or repair, or the upgrade's setup step) for ``client`` and
     ``also``; the clients an earlier installation set up in this vault are
     kept set up as well (two clients may share one vault). ``codex_writable``:
@@ -1080,7 +1123,7 @@ def install(vault: str, *, plan: bool = False, upgrade_from: Optional[str] = Non
                         inherit, upgrade_from, installed, registry, paths.vault_digest(root),
                         now or datetime.datetime.now(datetime.timezone.utc), clients=chosen,
                         new_clients=tuple(c.id for c in chosen if c.id not in before),
-                        codex_writable=codex_writable)
+                        codex_writable=codex_writable, claude_allow=claude_allow)
 
     loaded = settings.load_for(root, gate.workspace)
     report.sensitive = detect.sensitive_folders(root, loaded)
@@ -1099,6 +1142,8 @@ def install(vault: str, *, plan: bool = False, upgrade_from: Optional[str] = Non
     report.ignore_suggestion = ignore_suggestion(ctx)
     report.ignore_optional = ignore_optional(ctx, report.ignore_suggestion)
     report.codex_writable = codex_writable_state(ctx, report.steps, after=False)
+    report.claude_allow = "planned" if ctx.claude_allow_state == "added" else ctx.claude_allow_state
+    report.claude_allow_missing = list(ctx.claude_allow_missing)
     if plan or report.findings:
         report.status = STOPPED if report.findings else PLAN
         _finish_notices(report)
@@ -1122,6 +1167,8 @@ def install(vault: str, *, plan: bool = False, upgrade_from: Optional[str] = Non
             if not report.changes():
                 report.status = UNCHANGED
                 report.codex_writable = codex_writable_state(ctx, report.steps, after=True)
+                report.claude_allow = ctx.claude_allow_state
+                report.claude_allow_missing = list(ctx.claude_allow_missing)
                 _finish_notices(report)
                 return report
             logged = mode != UPGRADE
@@ -1148,6 +1195,8 @@ def install(vault: str, *, plan: bool = False, upgrade_from: Optional[str] = Non
         return report
     report.status = DONE
     report.codex_writable = codex_writable_state(ctx, report.steps, after=True)
+    report.claude_allow = ctx.claude_allow_state
+    report.claude_allow_missing = list(ctx.claude_allow_missing)
     _finish_notices(report)
     return report
 

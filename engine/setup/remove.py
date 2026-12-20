@@ -24,7 +24,7 @@ from typing import Any, Optional
 from engine import fsio, naming, paths
 from engine.clients import spec
 from engine.settings import Notice
-from engine.setup import assets, block, codex_config, managed
+from engine.setup import assets, block, claude_permission, codex_config, managed
 from engine.setup import entry as entry_mod
 from engine.setup import hooks as hook_reg
 from engine.setup.install import (BUSY, CONFLICT, DONE, ERROR, KEEP, PLAN, REMOVE, REMOVE_MODE, SAME, STOPPED,
@@ -117,9 +117,15 @@ def _hooks_steps(gate: fsio.Gate, registry: Optional[managed.Registry]) -> list[
             current: Any = json.loads(found.text)
         except ValueError:
             continue
-        if not hook_reg.well_formed(current, client_id) or hook_reg.ours_print(current, client_id) is None:
+        entry = registry.get(rel, managed.PERMISSION) if registry is not None else None
+        ours_rules = [r for r in claude_permission.decode(entry.fingerprint)
+                      if r in claude_permission.allowed(current)] if entry is not None else []
+        if not hook_reg.well_formed(current, client_id) or (
+                hook_reg.ours_print(current, client_id) is None and not ours_rules):
             continue
         document = hook_reg.merged(current, "", gate.root, client_id, remove=True)
+        if ours_rules:  # the allow rules setup added only (1.0.1), even when our hooks went by hand
+            document = claude_permission.without_rules(document, ours_rules)
         known = registry.get(rel, managed.HOOKS) if registry else None
         if not document and known is not None and known.created:
             steps.append(Step("hooks", rel, REMOVE, run=lambda r=rel: _check(gate.remove(r), r)))

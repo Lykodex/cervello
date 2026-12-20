@@ -267,6 +267,7 @@ CLAUDE_CODE_HOOKS = HookProtocol(
         "event": "hook_event_name", "session_id": "session_id", "cwd": "cwd", "source": "source",
         "prompt": "prompt", "tool_name": "tool_name", "tool_input": "tool_input", "tool_id": "tool_use_id",
         "stop_continuation": "stop_hook_active", "agent_id": "agent_id",
+        "permission_mode": "permission_mode",
     },
     aliases={"PostToolUseFailure": AFTER_TOOL},
     opening_sources=("startup", "resume", "clear", "compact", "fork"),
@@ -532,6 +533,12 @@ HOOK_SETTINGS_FILES: Mapping[str, tuple[str, ...]] = {
     # ~/.gemini file is the user's own settings, never read)
     "antigravity": (".agents/hooks.json",),
 }
+
+# Claude Code's permission modes (the hook input's ``permission_mode``, on the
+# message event) in which no command asks for permission: the agent is told
+# once per session, so the installation does not ask whether the system's
+# commands may run on their own (owner's decision, 2026-12-20).
+CLAUDE_CODE_NO_PROMPT_MODES: tuple[str, ...] = ("auto", "bypassPermissions")
 
 # Environment variables that tell which client runs the installer (its
 # agent's shell): a hook process of agy gets ANTIGRAVITY_CONVERSATION_ID

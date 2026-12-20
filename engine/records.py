@@ -435,6 +435,18 @@ def _now(now: Optional[datetime.datetime]) -> datetime.datetime:
 _SLUG_TABLE = str.maketrans({k: v for k, v in W.SLUG_LETTERS.items() if len(k) == 1})
 
 
+def cut_at_word(text: str, limit: int, *, separator: str = " ") -> str:
+    """At most ``limit`` characters, never ending inside a word: a cut that
+    falls in a word goes back to the separator before it (a single word
+    longer than the limit is cut where the limit falls)."""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    if text[limit] != separator and separator in cut:
+        cut = cut[:cut.rindex(separator)]
+    return cut.rstrip(separator + " ")
+
+
 def slug(label: str) -> str:
     """File-name part of a label: ``a-z0-9`` and dashes, at most
     ``receipt_slug_max_chars``. Every letter keeps a spelling: folded
@@ -444,7 +456,7 @@ def slug(label: str) -> str:
     folded = lang.fold(label).translate(_SLUG_TABLE)
     plain = "".join(ch for ch in unicodedata.normalize("NFKD", folded) if not unicodedata.combining(ch))
     text = re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")
-    text = text[:settings.default("receipt_slug_max_chars")].rstrip("-")
+    text = cut_at_word(text, settings.default("receipt_slug_max_chars"), separator="-")
     return text or W.RECEIPT_DEFAULT_SLUG
 
 
@@ -822,7 +834,7 @@ def _receipt_request(gate: fsio.Gate, request: Any, cwd: Optional[str], created:
         raise _Stop(ERROR, guarded.notices[-1], secrets=guarded.places, notices=guarded.notices[:-1])
     summary, label, lesson, reason = guarded.texts[:plain]
     links = tuple(guarded.texts[plain:])
-    label = label or _first_line(summary)[:settings.default("receipt_slug_max_chars")].strip()
+    label = label or cut_at_word(_first_line(summary).strip(), settings.default("receipt_slug_max_chars"))
     receipt = Receipt("", event_id, created, client, prefix, label, summary, lesson, reason, sources, links)
     if not event_id:  # no event id given: the content is the identity
         digest = _digest(json.dumps(receipt.content(), ensure_ascii=False, sort_keys=True))

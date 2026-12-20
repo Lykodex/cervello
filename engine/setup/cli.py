@@ -16,6 +16,8 @@ in another finds the memory there too. The client the environment of the
 agent's shell marks (``spec.CLIENT_ENVIRONMENT``) comes first, then those
 already set up, then the others. ``--client`` (more than once) sets up only
 the clients named; the clients already set up in the vault stay set up.
+``--claude-allow``: the user said yes to Claude Code's allow rule for the
+system's commands in this vault (``engine.setup.claude_permission``).
 ``--codex-writable``: the user said yes to this computer's workspace in
 Codex's writable folders (the vault's ``.codex/config.toml``); without it
 no Codex setting is written and the closing message shows the lines. Output: Italian lines a
@@ -35,6 +37,7 @@ from engine import health, naming, paths
 from engine.lang import install_words
 from engine.settings import Notice
 from engine.clients import spec
+from engine.setup import claude_permission
 from engine.setup import install as inst
 from engine.setup import remove as rem
 
@@ -59,6 +62,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--uninstall", action="store_true")
     p.add_argument("--keep-machine", action="store_true")
     p.add_argument("--codex-writable", action="store_true")
+    p.add_argument("--claude-allow", action="store_true")
     return p
 
 
@@ -105,6 +109,11 @@ def human(report: inst.Report) -> str:
         lines.append(_line("setup.closing_python", path=report.interpreter, version=report.interpreter_version))
         lines += codex_writable_lines(report)
         for client_id in ids:
+            if client_id == spec.CLAUDE_CODE.id:
+                line = claude_allow_line(report)
+                if line is not None:
+                    lines.append(line)
+                continue
             lines.append(_line(CLOSING_PERMISSION.get(client_id, "setup.closing_permission"),
                                entry=naming.ENTRY_FILE))
         # last, and said to be for a manual installation: an agent that installs follows its
@@ -142,7 +151,32 @@ def codex_writable_lines(report: inst.Report) -> list[str]:
     return out
 
 
-# client id -> its permission advice in the closing message (Claude Code: the general one)
+def claude_allow_line(report: inst.Report) -> Optional[str]:
+    """Claude Code's permission line: whether our commands run on their own
+    in this vault (the allow rule), and how to have it with the user's yes
+    (``--claude-allow``; owner's decision, 2026-12-20)."""
+    params = {"path": spec.CLAUDE_CODE.hook_registry_file, "product": naming.PRODUCT.capitalize(),
+              "bash_rule": claude_permission.bash_rule(), "inbox_rule": claude_permission.inbox_rule(),
+              "inbox": paths.inbox_relpath() + "/"}
+    if report.claude_allow in ("present", "added"):
+        params.pop("inbox")
+        return _line("setup.closing_permission_allowed", **params)
+    if report.claude_allow == "planned" and len(report.claude_allow_missing) == 1:
+        return _line("setup.closing_permission_planned_one", path=params["path"], product=params["product"],
+                     rule=report.claude_allow_missing[0])
+    if report.claude_allow == "planned":
+        return _line("setup.closing_permission_planned", **params)
+    if report.claude_allow == "partial" and len(report.claude_allow_missing) == 1:
+        rule = report.claude_allow_missing[0]  # without the command rule every command asks, searches too
+        key = "setup.closing_permission_partial_commands" if rule == claude_permission.bash_rule() \
+            else "setup.closing_permission_partial"
+        return _line(key, path=params["path"], product=params["product"], rule=rule)
+    if report.claude_allow == "unsettable":  # its notice says what to add by hand; repeating would not help
+        return None
+    return _line("setup.closing_permission", **params)
+
+
+# client id -> its permission advice in the closing message (Claude Code: claude_allow_line)
 CLOSING_PERMISSION = {"antigravity": "setup.closing_permission_antigravity",
                       "codex": "setup.closing_permission_codex"}
 
@@ -185,7 +219,8 @@ def main(argv: Optional[Sequence[str]] = None, *, interpreter: Optional[str] = N
     else:
         report = inst.install(args.vault, plan=args.plan, upgrade_from=args.upgrade_from, force=args.force,
                               proceed=args.proceed, inherit=args.inherit_workspace, client=client,
-                              also=clients[1:], interpreter=interpreter, codex_writable=args.codex_writable)
+                              also=clients[1:], interpreter=interpreter, codex_writable=args.codex_writable,
+                              claude_allow=args.claude_allow)
     out = sys.stdout.buffer
     if args.json:
         out.write((json.dumps(report.as_json(), ensure_ascii=False, indent=2) + "\n").encode("utf-8"))

@@ -148,6 +148,7 @@ class Event:
     part: Optional[int] = None
     turn_id: Optional[str] = None
     client_request: bool = False
+    permission_mode: Optional[str] = None  # Claude Code's, on the message event
 
 
 OPENING_PARTS = (1, 2)  # the opening outputs a handler may ask for (``Event.part``)
@@ -829,11 +830,21 @@ class Engine:
 
         def deliver(state: session.WorkState) -> str:
             """Waiting reminders that fit after the context, taken; the rest
-            wait for the next message (the context's frame is never cut)."""
+            wait for the next message (the context's frame is never cut).
+            First, once per session and again when it changes, a permission
+            mode in which no command asks for permission (the installation
+            does not ask about the system's commands then)."""
+            told = body
+            mode = event.permission_mode if event.permission_mode in spec.CLAUDE_CODE_NO_PROMPT_MODES else None
+            if mode != state.mode_told and (mode is not None or state.mode_told is not None):
+                state.mode_told = mode
+                if mode is not None:
+                    line = lang.message("context.permission_mode", mode=mode)
+                    told = line + "\n\n" + body if body else line
             if state.no_save:
                 state.pending = []
-                return body
-            joined, kept = body, []
+                return told
+            joined, kept = told, []
             for item in state.pending:
                 line = lang.message(item["key"], **dict(item.get("params") or {}))
                 candidate = joined + "\n\n" + line if joined else line

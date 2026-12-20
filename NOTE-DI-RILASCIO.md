@@ -1,5 +1,10 @@
 # Note di rilascio
 
+## 1.0.1 (2026-12-20)
+
+- **Claude Code, permessi:** nell'app desktop il permesso «Always allow» vale solo per il comando esatto, e ogni salvataggio di Cervello ha un comando diverso: per questo Claude Code chiedeva il permesso a ogni salvataggio. Ora, durante l'installazione, l'agente ti chiede: «Vuoi che in questo vault i comandi di Cervello partano da soli?». Se dici di sì, aggiunge a `.claude/settings.local.json` del vault solo due regole: `Bash(python3 cervello.py *)` per i comandi di Cervello e `Edit(/.cervello/local/inbox/**)` per i file di richiesta che l'agente scrive in `.cervello/local/inbox/`; per tutto il resto non cambia niente. Nelle modalità in cui Claude Code non chiede niente (automatica e «salta i permessi») la domanda non arriva. Se hai già Cervello e vuoi le regole, chiedilo all'agente oppure lancia `python3 cervello.py install --claude-allow` dalla cartella del vault.
+- **Registri di lavoro:** il titolo preso dalla prima riga del riepilogo, e il nome del file, si accorciano tra una parola e l'altra.
+
 ## 1.0.0 (2026-12-20) — prima versione pubblica
 
 Cervello dà una memoria agli agenti di intelligenza artificiale che lavorano in una cartella di note Markdown, il vault. La memoria sta nella tua cartella, in normali file Markdown. Come si installa e come si usa: [README](https://github.com/Lykodex/cervello/blob/main/README.md).

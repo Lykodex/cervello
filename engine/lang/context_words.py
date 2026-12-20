@@ -22,6 +22,9 @@ MESSAGES_IT: dict[str, str] = {
     "context.where_title": "## Dove eravamo rimasti (chiesto dall'utente) · {when}",
     "context.session_key": "Chiave di sessione: {key}",
     "context.no_session_key": "Nessuna chiave di sessione: salva senza chiave.",
+    "context.permission_mode": (
+        "Claude Code in questa sessione è in modalità «{mode}»: i comandi partono senza chiedere il permesso."
+    ),
     "context.core_empty": (
         "{path} non contiene ancora nulla sull'utente: alla prima occasione, una sola volta, chiedigli come vuole "
         "essere chiamato, di cosa si occupa e come preferisce che tu lavori (vedi «Facciamo conoscenza» nel "

@@ -26,7 +26,8 @@ HOOKS = "hooks"
 IGNORE = "ignore"
 SHORTCUT = "shortcut"
 WRITABLE = "writable"  # folders setup added to Codex's writable folders (setup.codex_config)
-assert set(formats.MANAGED_KINDS) == {ENTRY, BLOCK, IMPORT, SKILL, HOOKS, IGNORE, SHORTCUT, WRITABLE}
+PERMISSION = "permission"  # Claude Code's allow rule for our commands (setup.claude_permission)
+assert set(formats.MANAGED_KINDS) == {ENTRY, BLOCK, IMPORT, SKILL, HOOKS, IGNORE, SHORTCUT, WRITABLE, PERMISSION}
 
 
 @dataclass(frozen=True)
@@ -103,6 +104,8 @@ def allowed(path: str, kind: str, client: Optional[str] = None) -> bool:
         return key == paths.update_shortcut_relpath().casefold()
     if kind == WRITABLE:
         return key == spec.CODEX_PROJECT_CONFIG.casefold()
+    if kind == PERMISSION:
+        return key == spec.CLAUDE_CODE.hook_registry_file.casefold()
     if kind == IMPORT:
         return key in {c.own_instruction_file.casefold() for c in clients if c.own_instruction_file}
     if kind == BLOCK:

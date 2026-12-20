@@ -120,8 +120,10 @@ MANAGED_FILES = Format("managed-files", 1,
                        "Managed file registry in the managed area: every file (or part of a file) setup "
                        "wrote, with its kind and fingerprint.")
 # Kinds of a registry entry. "shortcut" is the update shortcut (upgrade side);
-# "writable" the folders setup added to Codex's writable folders (0.12.5).
-MANAGED_KINDS = ("entry", "block", "import", "skill", "hooks", "ignore", "shortcut", "writable")
+# "writable" the folders setup added to Codex's writable folders (0.12.5);
+# "permission" Claude Code's allow rule for the system's commands, added only
+# with the user's yes (1.0.1; an older engine skips the entry, the rule stays).
+MANAGED_KINDS = ("entry", "block", "import", "skill", "hooks", "ignore", "shortcut", "writable", "permission")
 ALL = ALL + (MANAGED_FILES,)
 _BY_NAME[MANAGED_FILES.name] = MANAGED_FILES
 

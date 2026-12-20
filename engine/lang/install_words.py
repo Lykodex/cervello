@@ -31,6 +31,7 @@ BLOCK_START_WORDS = ("start", "begin", "inizio")
 
 # The ready-made install message without a repository (naming.release_page_url() is None).
 RELEASE_PAGE_MISSING = "indirizzo della pagina delle versioni"
+AND = " e "  # the last two items of a short list
 
 # Words of the installer's step list (human output): the
 # plan in the infinitive, the result in the past participle.
@@ -261,11 +262,42 @@ MESSAGES_IT: dict[str, str] = {
         "Codex non li esegue."
     ),
     "setup.closing_health": "Alla fine, in una nuova sessione, controlla che tutto funzioni con: python3 {entry} health",
+    # Claude Code: the allow rule only with the user's yes (--claude-allow; owner's decision, 2026-12-20)
     "setup.closing_permission": (
-        "Permessi in Claude Code: al primo salvataggio Claude Code ti chiede il permesso di eseguire il comando. "
-        "Scegli «Yes, and don't ask again» (cioè «sì, e non chiedere più»). Claude Code propone di permettere "
-        "«python3 *»: prima di confermare, sostituiscilo con «python3 {entry} *», così permetti tutti i comandi "
-        "del sistema e nessun altro comando Python. Il sistema non modifica le impostazioni dei permessi."
+        "Permessi in Claude Code: Claude Code ti chiede il permesso ogni volta che {product} salva o cerca "
+        "qualcosa. Se vuoi che in questo vault i comandi di {product} partano da soli, usa l'opzione "
+        "--claude-allow dell'installazione: aggiunge a {path} solo due regole, «{bash_rule}» per i comandi di "
+        "{product} e «{inbox_rule}» per i file di richiesta che l'agente scrive in {inbox}. Per tutto il resto "
+        "non cambia niente."
+    ),
+    "setup.closing_permission_allowed": (
+        "Permessi in Claude Code: in questo vault i comandi di {product} partono da soli (in {path} ci sono le "
+        "regole «{bash_rule}» e «{inbox_rule}»). Per tutto il resto Claude Code chiede come prima."
+    ),
+    "setup.closing_permission_planned": (
+        "Permessi in Claude Code: come hai chiesto, aggiungo a {path} due regole, «{bash_rule}» per i comandi di "
+        "{product} e «{inbox_rule}» per i file di richiesta in {inbox}: così in questo vault i comandi di "
+        "{product} partono da soli. Per tutto il resto Claude Code chiede come prima."
+    ),
+    # one of the two rules is there already (the command rule of the 1.0.0 terminal advice)
+    "setup.closing_permission_partial": (
+        "Permessi in Claude Code: in {path} manca la regola «{rule}», quindi Claude Code ti chiede ancora il "
+        "permesso quando {product} salva. Se vuoi che non lo chieda più, usa l'opzione --claude-allow "
+        "dell'installazione: aggiunge solo questa regola, e per tutto il resto non cambia niente."
+    ),
+    "setup.closing_permission_partial_commands": (
+        "Permessi in Claude Code: in {path} manca la regola «{rule}», quindi Claude Code ti chiede ancora il "
+        "permesso ogni volta che {product} salva o cerca qualcosa. Se vuoi che non lo chieda più, usa l'opzione "
+        "--claude-allow dell'installazione: aggiunge solo questa regola, e per tutto il resto non cambia niente."
+    ),
+    "setup.closing_permission_planned_one": (
+        "Permessi in Claude Code: come hai chiesto, aggiungo a {path} la regola «{rule}»; insieme a quella che "
+        "c'è già, in questo vault i comandi di {product} partono da soli. Per tutto il resto Claude Code chiede "
+        "come prima."
+    ),
+    "setup.claude_allow_unsettable": (
+        "Non tocco {path}: l'elenco dei permessi è scritto in una forma che non so modificare senza rischi. "
+        "Se vuoi, aggiungi tu all'elenco permissions.allow: {rules}."
     ),
     "setup.closing_permission_antigravity": (
         "Permessi in Antigravity: al primo salvataggio ti chiede il permesso di eseguire il comando; consenti "

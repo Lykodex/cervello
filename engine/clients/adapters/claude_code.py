@@ -89,7 +89,8 @@ def to_event(data: Any, *, vault: str, part: Optional[int] = None) -> Optional[e
                             part=part if part in events.OPENING_PARTS else None, **common)
     if kind == events.USER_MESSAGE:
         prompt = _text(data, _FIELD["prompt"])
-        return events.Event(kind=kind, message=prompt, origin=prompt_origin(prompt), **common)
+        return events.Event(kind=kind, message=prompt, origin=prompt_origin(prompt),
+                            permission_mode=_text(data, _FIELD["permission_mode"]), **common)
     if kind in (events.BEFORE_SHELL, events.AFTER_TOOL):
         tool = _text(data, _FIELD["tool_name"])
         given = data.get(_FIELD["tool_input"])

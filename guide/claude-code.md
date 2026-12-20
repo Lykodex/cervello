@@ -36,16 +36,18 @@ Apri Claude Code **nella cartella del vault**, non in una sua sottocartella, e c
 
 ## I permessi
 
-Al primo salvataggio Claude Code chiede due conferme:
+Quando Cervello salva, Claude Code può chiedere due conferme:
 
 1. **La scrittura del file di richiesta** in `.cervello/local/inbox/`. Nella modalità predefinita c'è solo l'opzione per la sessione in corso, quindi la domanda torna al primo salvataggio di ogni sessione.
-2. **Il comando** `python3 cervello.py save --file …`. Scegli «Yes, and don't ask again» (cioè «sì, e non chiedere più»), ma prima di confermare restringi il campo da `python3 *` a `python3 cervello.py *`. La regola diventa `Bash(python3 cervello.py *)`: passano tutti i comandi del sistema e nessun altro comando Python.
+2. **Il comando** `python3 cervello.py save --file …`. Ogni salvataggio ha un nome di file diverso, e nell'app desktop «Always allow» autorizza solo il comando esatto: senza una regola, Claude Code ti chiede il permesso a ogni salvataggio e a ogni ricerca.
 
-Il sistema non cambia mai le impostazioni dei permessi. La scrittura del file di richiesta dipende dalla modalità dei permessi di Claude Code:
+Per questo, durante l'installazione l'agente ti chiede se vuoi che in questo vault i comandi di Cervello partano da soli. Se rispondi di sì, l'installazione (con l'opzione `--claude-allow`) aggiunge a `.claude/settings.local.json` del vault due regole: `Bash(python3 cervello.py *)`, che fa passare tutti i comandi del sistema e nessun altro comando Python, e `Edit(/.cervello/local/inbox/**)`, che lascia scrivere i file di richiesta solo in `.cervello/local/inbox/`. Per tutto il resto, note comprese, Claude Code chiede come prima. Le altre regole del file restano come sono; un aggiornamento mantiene le due regole, la rimozione toglie solo quelle. Senza il tuo sì il sistema non tocca le impostazioni dei permessi. Puoi cambiare idea quando vuoi: per aggiungerle chiedilo all'agente oppure lancia `python3 cervello.py install --claude-allow`; per toglierle cancella quelle due righe da `.claude/settings.local.json` (la rimozione di Cervello le toglie comunque).
+
+Nelle modalità automatica e «salta i permessi» Claude Code non chiede niente, quindi l'agente non ti fa la domanda. La scrittura del file di richiesta dipende dalla modalità dei permessi di Claude Code:
 
 | Modalità di Claude Code | Scrittura del file di richiesta | Comando di salvataggio | Come lo sappiamo |
 | --- | --- | --- | --- |
-| Predefinita (`default`) | chiede alla prima scrittura di ogni sessione; c'è solo l'opzione per la sessione in corso | chiede la prima volta; dopo la regola ristretta non chiede più | provato |
+| Predefinita (`default`) | chiede alla prima scrittura di ogni sessione, se non c'è la regola; con la regola non chiede | chiede ogni volta, se non c'è la regola; con la regola non chiede | provato |
 | Accetta le modifiche (`acceptEdits`) | non chiede | chiede, se non c'è la regola | dalla definizione della modalità; non provato |
 | Automatica (`auto`) | non chiede | non chiede | provato (in modalità non interattiva) |
 | Salta i permessi (`bypassPermissions`) | non chiede | non chiede | dalla definizione della modalità |

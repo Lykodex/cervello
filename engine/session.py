@@ -988,6 +988,7 @@ class WorkState:
     receipts_checked: list[str] = field(default_factory=list)
     debt: str = DEBT_NONE
     debt_shown: bool = False
+    mode_told: Optional[str] = None  # the no-prompt permission mode last told this session
 
     @property
     def window_open(self) -> bool:
@@ -1017,7 +1018,7 @@ class WorkState:
             "shell_started": dict(self.shell_started), "shell_targets": dict(self.shell_targets),
             "pending": list(self.pending),
             "receipts_checked": list(self.receipts_checked), "debt": self.debt,
-            "debt_shown": self.debt_shown,
+            "debt_shown": self.debt_shown, "mode_told": self.mode_told,
         }
 
     @classmethod
@@ -1059,6 +1060,7 @@ class WorkState:
             receipts_checked=texts("receipts_checked"),
             debt=debt if debt in (DEBT_NONE, DEBT_OWED, DEBT_PENDING) else DEBT_NONE,
             debt_shown=flag("debt_shown"),
+            mode_told=data.get("mode_told") if isinstance(data.get("mode_told"), str) else None,
         )
 
 
