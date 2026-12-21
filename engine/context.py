@@ -683,15 +683,17 @@ def _rules_part(rule_file: rules_mod.RuleFile, label: str, path: str, room: int)
     """``Regole.md`` within ``room``: whole, or ``rules.select`` (pinned
     first and whole, then file order, reasons before items) with its note."""
     text = rule_file.text.strip("\n")
-    if len(label) + 1 + len(text) <= room:
+    hint = [Block(lang.message("context.rules_pointers"), "\n", path, content=False)] if rule_file.pointers else []
+    hint_size = sum(len(b.text) + len(b.sep) for b in hint)
+    if len(label) + 1 + len(text) + hint_size <= room:
         items = items_of(neutralize(text))
         blocks = [Block(label, "\n", path, content=False)] + \
-                 [Block(t, s if i else "\n", path) for i, (s, t) in enumerate(items)]
+                 [Block(t, s if i else "\n", path) for i, (s, t) in enumerate(items)] + hint
         total = len(rule_file.entries)
         return _Part(path, blocks, Shown(path, total, total, "rules", True))
     widest = rules_mod.Selection("", False, len(rule_file.entries), len(rule_file.entries),
                                  len(rule_file.entries), len(rule_file.entries), len(rule_file.entries))
-    budget = room - len(label) - 1 - len(_rules_note(path, widest)) - 1
+    budget = room - len(label) - 1 - len(_rules_note(path, widest)) - 1 - hint_size
     if budget < 0:
         return None
     selection = rules_mod.select(rule_file, budget)
@@ -704,6 +706,7 @@ def _rules_part(rule_file: rules_mod.RuleFile, label: str, path: str, room: int)
     blocks = [Block(label, "\n", path, content=False)] + \
              [Block(t, s if i else "\n", path) for i, (s, t) in enumerate(items)]
     blocks.append(Block(_rules_note(path, selection), "\n", path, content=False))
+    blocks += hint
     return _Part(path, blocks, Shown(path, selection.rules_shown, selection.rules_total, "rules", False))
 
 

@@ -5,6 +5,7 @@ Sub-commands (names chosen by the author)::
     note read <path>
     note edit --file <request file> [--preview]
     note new  --file <request file> [--preview]
+    note move --file <request file> [--preview]
 
 ``read`` takes only the note path. The writing sub-commands take their JSON
 request only from a file in the vault's input folder: no text
@@ -17,6 +18,13 @@ Output: one JSON object on standard output, UTF-8. ``status`` is one of
 ``preview`` for a preview, whose ``would_be`` holds one of the four). For a
 conflict or an error ``message_key`` and the Italian ``message`` say what to
 do. Exit status: :data:`EXIT_CODES`.
+
+``move`` (``engine.notemove``) moves notes and fixes the links to them;
+its result lists ``moves`` (``from``, ``to``, ``status``: moved, already,
+planned) and ``links`` (``path``, ``count``), plus ``pointers`` when
+project pointers of ``Regole.md`` followed a moved rule file. After a
+write of a note, the note length limit may add a notice
+(``engine.memory.notelimit``).
 """
 
 from __future__ import annotations
@@ -26,12 +34,12 @@ import os
 from dataclasses import replace
 from typing import Any, BinaryIO, Optional
 
-from engine import fsio, lang, notes, paths
-from engine.memory import rules
+from engine import fsio, lang, notemove, notes, paths
+from engine.memory import notelimit, rules
 from engine.commands import request_file
 from engine.settings import Notice
 
-READ, EDIT, NEW = "read", notes.EDIT, notes.NEW
+READ, EDIT, NEW, MOVE = "read", notes.EDIT, notes.NEW, "move"
 PREVIEW = "preview"
 FILE_OPTION = "--file"
 PREVIEW_OPTION = "--preview"
@@ -105,7 +113,7 @@ def _parse(argv: list[str]) -> Optional[tuple[str, Optional[str], Optional[str],
     command, rest = argv[0], argv[1:]
     if command == READ:
         return (READ, rest[0], None, False) if len(rest) == 1 and not rest[0].startswith("--") else None
-    if command not in (EDIT, NEW):
+    if command not in (EDIT, NEW, MOVE):
         return None
     file, preview, index = None, False, 0
     while index < len(rest):
@@ -127,7 +135,7 @@ def run(argv: list[str], *, vault: str, cwd: Optional[str], out: BinaryIO,
     ``cwd`` is the caller's working folder (None: unknown, counts as outside
     the vault). Returns the exit status."""
     parsed = _parse(argv)
-    command = argv[0] if argv and argv[0] in (READ, EDIT, NEW) else ""
+    command = argv[0] if argv and argv[0] in (READ, EDIT, NEW, MOVE) else ""
     if parsed is None:
         return usage_error(out, command)
     command, note_path, request_path, preview = parsed
@@ -146,6 +154,8 @@ def run(argv: list[str], *, vault: str, cwd: Optional[str], out: BinaryIO,
 
     source = request_file.input_path(request_path, cwd)
     kept = {"input_file": INPUT_KEPT}
+    if command == MOVE:
+        return _move(out, gate, source, preview)
     try:
         data, read_sha256 = request_file.load(root, source)
         request = notes.parse_edit(data) if command == EDIT else notes.parse_new(data)
@@ -158,7 +168,8 @@ def run(argv: list[str], *, vault: str, cwd: Optional[str], out: BinaryIO,
     if outcome.status == notes.WRITTEN and outcome.relpath and not preview:
         # a rule file edited by hand is written; the rule warnings go with it
         # (warn, do not refuse; notes cannot call memory.rules)
-        outcome = replace(outcome, notices=outcome.notices + rules.edit_notices(gate, outcome.relpath))
+        outcome = replace(outcome, notices=outcome.notices + rules.edit_notices(gate, outcome.relpath)
+                          + notelimit.after_write(gate, outcome.relpath))
     if preview:
         return _finish(out, command, outcome, kept)
     if outcome.ok:
@@ -175,3 +186,34 @@ def run(argv: list[str], *, vault: str, cwd: Optional[str], out: BinaryIO,
     if left:
         outcome = replace(outcome, notices=outcome.notices + left)
     return _finish(out, command, outcome, {"input_file": INPUT_REMOVED} if removed else kept)
+
+
+def _move(out: BinaryIO, gate: fsio.Gate, source: str, preview: bool) -> int:
+    """``note move``: the input file rules of the other writing commands."""
+    kept = {"input_file": INPUT_KEPT}
+    try:
+        data, read_sha256 = request_file.load(gate.root, source)
+        request = notemove.parse_move(data)
+    except request_file.InputError as exc:
+        return _finish(out, MOVE, notes.Outcome(notes.ERROR, notice=exc.notice, preview=preview), kept)
+    except notemove.MoveError as exc:
+        return _finish(out, MOVE, notes.Outcome(notes.ERROR, notice=exc.notice, preview=preview), kept)
+    moved = notemove.move_notes(gate, request, preview=preview)
+    extra: dict[str, Any] = {
+        "moves": [{"from": a, "to": b, "status": s} for a, b, s in moved.moves],
+        "links": [{"path": p, "count": n} for p, n in moved.links],
+    }
+    notices = moved.notices
+    if moved.done and not preview:
+        pointers = rules.retarget_pointers(gate, moved.done)
+        if pointers:
+            extra["pointers"] = list(pointers)
+        notices += notelimit.after_move(gate, moved.done)
+    outcome = notes.Outcome(moved.status, notice=moved.notice, notices=notices, preview=preview)
+    if preview or not moved.ok:
+        return _finish(out, MOVE, outcome, dict(extra, **kept))
+    removed, left = request_file.discard(gate, source, read_sha256)
+    if left:
+        outcome = replace(outcome, notices=outcome.notices + left)
+    extra["input_file"] = INPUT_REMOVED if removed else INPUT_KEPT
+    return _finish(out, MOVE, outcome, extra)

@@ -57,6 +57,9 @@ INSTRUCTION_BLOCK = Format("instruction-block", 1,
 STARTERS_MARK = Format("starters-mark", 1,
                        "Local-area mark: the starter notes were written once.")
 
+LONG_NOTES = Format("long-notes", 1,
+                    "Local-area record: notes already pointed out as over the note length limit.")
+
 ALL: tuple[Format, ...] = (
     RECEIPT_META,
     VAULT_SETTINGS,
@@ -77,6 +80,7 @@ ALL: tuple[Format, ...] = (
     CLIENT_TRACE,
     INSTRUCTION_BLOCK,
     STARTERS_MARK,
+    LONG_NOTES,
 )
 
 _BY_NAME = {fmt.name: fmt for fmt in ALL}

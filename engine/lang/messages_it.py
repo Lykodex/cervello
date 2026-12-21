@@ -175,6 +175,43 @@ MESSAGES: dict[str, str] = {
         "Correggi il file delle impostazioni."
     ),
     "notes.repeated": "Questa richiesta per {path} era già stata eseguita: non la ripeto.",
+    "notes.limit_intro": (
+        "Le note hanno un limite di lunghezza: {limit} caratteri. Dillo all'utente in una frase, "
+        "una volta sola: può tenerlo, sceglierne un altro (per esempio 3.500, 6.500 o 9.000, ma va bene "
+        "qualsiasi numero) oppure toglierlo. Se vuole cambiarlo, lancia «settings note_limit <numero>» "
+        "(0 vuol dire nessun limite)."
+    ),
+    "notes.over_limit": (
+        "La nota {path} è lunga {size} caratteri e supera il limite di {limit}. Finisci prima il lavoro che stai "
+        "facendo, poi chiedi all'utente, una volta sola, se vuole dividerla per argomento. Se dice di sì, "
+        "dividi per argomento, non per lunghezza: copia il testo così com'è nelle note nuove, senza "
+        "togliere né riassumere niente. Se dice di no, non chiederlo più: per questa nota l'avviso non torna."
+    ),
+    "notes.rules_over_limit": (
+        "Il file {path} è lungo {size} caratteri e supera il limite di {limit}. Questo file di regole non si "
+        "divide: accorcia le regole (tenendo condizioni ed eccezioni) e sposta i motivi lunghi nel file "
+        "di dettaglio della stessa cartella."
+    ),
+    "notes.move_request_invalid": (
+        "Richiesta di spostamento non valida (campo «{field}»). Formato atteso: "
+        "{{\"moves\": [{{\"from\": \"conoscenze/A.md\", \"to\": \"conoscenze/tesi/A.md\"}}]}}."
+    ),
+    "notes.move_not_note": "{path} non è una nota (.md): sposto solo le note.",
+    "notes.move_fixed": (
+        "{path} si trova in una cartella da cui le note non si spostano (memoria, registri di lavoro, viste, modelli, "
+        "cartelle di sistema) oppure è l'indice delle conoscenze. Non ho spostato niente."
+    ),
+    "notes.move_hidden": (
+        "{path} sta in una cartella nascosta, temporanea o nel cestino: lì i collegamenti non si "
+        "aggiornano. Scegli un'altra cartella."
+    ),
+    "notes.move_same": "Per {path} origine e destinazione coincidono: non c'è niente da spostare.",
+    "notes.move_twice": "{path} compare due volte nella richiesta. Ogni nota si sposta una volta sola.",
+    "notes.move_links_left": (
+        "In {path} i collegamenti alle note spostate non sono stati aggiornati (la nota è cambiata nel "
+        "frattempo o non è scrivibile). Rilancia la stessa richiesta per completare l'aggiornamento dei "
+        "collegamenti."
+    ),
     "notes.session_cards_protected": (
         "{path} contiene le schede di sessione: si scrive solo con il comando di salvataggio, "
         "con cui ogni sessione aggiorna la sua scheda. Non l'ho modificato."
@@ -347,7 +384,7 @@ MESSAGES: dict[str, str] = {
     "commands.no_vault": "Il vault {path} non esiste o non è una cartella: controlla il percorso.",
     "commands.note_usage": (
         "Comando non valido. Uso: note read <percorso> · note edit --file <file> [--preview] · "
-        "note new --file <file> [--preview]"
+        "note new --file <file> [--preview] · note move --file <file> [--preview]"
     ),
     "commands.find_usage": (
         "Comando non valido. Uso: find <parole> [--also <altre parole>]... [--list] "

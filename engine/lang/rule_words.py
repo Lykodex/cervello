@@ -36,5 +36,7 @@ SEPARATOR = " · "
 DATE_SEPARATOR = ", "
 
 # Project rules pointer, one line in Regole.md:
-# ``- Regole del progetto <project>: <path of the project's rule file>``.
-POINTER_LABEL = ("Regole del progetto", "Regole progetto")
+# ``- Regole del progetto <project>: <path of the project's rule file>``;
+# a topic that is not a project: ``- Regole dell'argomento <name>: …``
+# (owner decision, 2026-12-21: conoscenze/<argomento>/Regole.md).
+POINTER_LABEL = ("Regole del progetto", "Regole progetto", "Regole dell'argomento", "Regole dell’argomento")

@@ -245,10 +245,11 @@ class RuleFile:
     entries: tuple[Entry, ...]
     pointers: tuple[Pointer, ...] = ()
     exists: bool = True
+    path: str = ""  # a topic folder's file (conoscenze/<argomento>/Regole.md); empty: the role's file
 
     @property
     def relpath(self) -> str:
-        return paths.ROLES[self.role]
+        return self.path or paths.ROLES[self.role]
 
     def find(self, name: str) -> tuple[Entry, ...]:
         key = name_key(name)
@@ -709,6 +710,85 @@ def check(gate: fsio.Gate) -> Check:
     return check_files(both.rules, both.detail)
 
 
+def topic_pair(relpath: str) -> Optional[tuple[str, str, str]]:
+    """(role, rules path, detail path) of a topic folder's rule file, else
+    None (:func:`paths.topic_rule_files`)."""
+    return paths.topic_rule_files(relpath)
+
+
+def _read_topic_file(gate: fsio.Gate, rel: str, role: str) -> RuleFile:
+    try:
+        current = gate.read(rel)
+    except FileNotFoundError:
+        return RuleFile(role, "", (), (), exists=False, path=rel)
+    return replace(parse(current.text, role), path=rel)
+
+
+def _topic_edit_notices(gate: fsio.Gate, pair: tuple[str, str, str]) -> tuple[Notice, ...]:
+    """:func:`edit_notices` for a topic folder's rule files: the same
+    pairing and item warnings, with that folder's paths. No size warning
+    here: the note length limit covers these files (``memory.notelimit``)."""
+    role, rules_rel, detail_rel = pair
+    try:
+        topic_rules = _read_topic_file(gate, rules_rel, RULES)
+        topic_detail = _read_topic_file(gate, detail_rel, DETAIL)
+    except (fsio.Unreadable, OSError):
+        return ()
+    found = check_files(topic_rules, topic_detail)
+    edited_rel, other_rel = (rules_rel, detail_rel) if role == RULES else (detail_rel, rules_rel)
+    here, there = (found.only_rules, found.only_detail) if role == RULES else (found.only_detail, found.only_rules)
+    out = []
+    if here:
+        out.append(Notice("rules.edit_add_other", {"edited": edited_rel, "other": other_rel,
+                                                   "names": ", ".join(here)}))
+    if there:
+        out.append(Notice("rules.edit_remove_other", {"edited": edited_rel, "other": other_rel,
+                                                      "names": ", ".join(there)}))
+    out += [Notice("rules.duplicate_name", {"name": name, "path": rel}) for rel, name in found.duplicates]
+    out += [Notice("rules.fields_missing", {"name": name, "path": rel, "fields": field_labels(missing)})
+            for rel, name, missing in found.incomplete]
+    out += [Notice("rules.item_unclear", {"name": name, "path": rel, "line": line})
+            for rel, name, line in found.unclear]
+    return tuple(out)
+
+
+def retarget_pointers(gate: fsio.Gate, moves: Mapping[str, str]) -> tuple[str, ...]:
+    """Point the project pointers of ``Regole.md`` whose target is a moved
+    file (``moves``: old stored path -> new, compared case-folded) at its
+    new path. Under the vault lock; returns the projects changed (empty
+    when none, or when the file is missing or unreadable)."""
+    folded = {paths.normalize_relpath(old).casefold(): new for old, new in moves.items()}
+    rel = paths.ROLES[RULES]
+    try:
+        return _retarget_locked(gate, rel, folded)
+    except (fsio.Busy, OSError):
+        return ()
+
+
+def _retarget_locked(gate: fsio.Gate, rel: str, folded: Mapping[str, str]) -> tuple[str, ...]:
+    with gate.locked():
+        try:
+            current = gate.read(rel)
+        except (FileNotFoundError, fsio.Unreadable, OSError):
+            return ()
+        doc = parse(current.text, RULES)
+        text, changed = doc.text, []
+        for pointer in reversed(doc.pointers):
+            try:
+                key = paths.normalize_relpath(pointer.target).casefold()
+            except ValueError:
+                continue
+            segment = text[pointer.start:pointer.end]
+            at = segment.find(pointer.target, segment.find(":") + 1)
+            if key in folded and at >= 0:  # only the target changes; the label stays as written
+                at += pointer.start
+                text = text[:at] + folded[key] + text[at + len(pointer.target):]
+                changed.append(pointer.project)
+        if not changed or not gate.write(rel, text, expected=current.fingerprint).ok:
+            return ()
+    return tuple(reversed(changed))
+
+
 def edit_notices(gate: fsio.Gate, relpath: str) -> tuple[Notice, ...]:
     """Warnings after a general edit of ``relpath`` (``note edit``/``note
     new``): when it is one of the rule files, what :func:`check` finds; else
@@ -724,7 +804,8 @@ def edit_notices(gate: fsio.Gate, relpath: str) -> tuple[Notice, ...]:
     roles = {paths.ROLES[role].casefold(): role for role in ROLES}
     role = roles.get(edited.casefold())
     if role is None:
-        return ()
+        pair = topic_pair(edited)
+        return _topic_edit_notices(gate, pair) if pair is not None else ()
     try:
         found = check(gate)
     except (fsio.Unreadable, OSError):

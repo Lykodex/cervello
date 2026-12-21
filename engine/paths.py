@@ -30,7 +30,7 @@ import sys
 import unicodedata
 from dataclasses import dataclass
 from pathlib import PurePath
-from typing import Mapping
+from typing import Mapping, Optional
 
 from engine import naming
 
@@ -52,6 +52,7 @@ ADDONS_DIR = "aggiunte"  # local add-ons of the skills, one file per skill
 ADDON_SUFFIX = ".md"
 STARTERS_MARK_FILE = "note-iniziali.json"  # the starter notes were written once
 RENAMES_FILE = "nomi-cambiati.json"  # the role renames this vault went through (``renames``)
+LONG_NOTES_FILE = "note-lunghe.json"  # notes already pointed out as over the note length limit (author)
 VAULT_SETTINGS_FILE = "settings.json"
 
 # --- workspace (machine area) names ----------------------------------------
@@ -481,6 +482,33 @@ def addon_relpath(skill: str) -> str:
 
 def starters_mark_relpath() -> str:
     return local_relpath(STARTERS_MARK_FILE)
+
+
+def topic_rule_files(relpath: str) -> Optional[tuple[str, str, str]]:
+    """(role, rules path, detail path) when ``relpath`` is one of the two
+    rule files of a topic folder (``conoscenze/<argomento>/Regole.md`` and
+    ``Regole-Dettaglio.md``, any depth below the knowledge folder; owner
+    decision, 2026-12-21), else None. ``role`` is ``rules`` or
+    ``rules_detail``. Compared case-folded; the paths returned keep the
+    edited file's folder as written."""
+    try:
+        rel = normalize_relpath(relpath)
+    except ValueError:
+        return None
+    folder, _, name = rel.rpartition("/")
+    if not folder.casefold().startswith(ROLES["knowledge_dir"].casefold() + "/"):
+        return None
+    leaves = {role: ROLES[role].rsplit("/", 1)[1] for role in ("rules", "rules_detail")}
+    role = next((r for r, leaf in leaves.items() if leaf.casefold() == name.casefold()), None)
+    if role is None:
+        return None
+    return role, folder + "/" + leaves["rules"], folder + "/" + leaves["rules_detail"]
+
+
+def long_notes_relpath() -> str:
+    """Stored in-vault path of the record of notes already pointed out as
+    over the note length limit (local area: it goes with the vault)."""
+    return local_relpath(LONG_NOTES_FILE)
 
 
 def renames_relpath() -> str:

@@ -8,6 +8,10 @@
     {
       "version": "1.0.1",
       "status": "stable"
+    },
+    {
+      "version": "1.0.2",
+      "status": "stable"
     }
   ]
 }

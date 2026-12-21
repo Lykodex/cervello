@@ -58,6 +58,8 @@ _TABLE: tuple[Setting, ...] = (
     Setting("frugal_second_output_budget", 2000, int, FIXED, note="second opening output in frugal mode"),
     Setting("core_cap", 3000, int, FIXED, note="Core.md, chars"),
     Setting("rules_cap", 5800, int, FIXED, note="Regole.md, chars"),
+    Setting("note_limit", 6500, int, VAULT, minimum=0,
+            note="note length limit, chars; 0 = no limit, no upper bound (owner decision, 2026-12-21)"),
     Setting("pinned_rules_max_share", 0.5, float, FIXED, note="share of the rules allowance"),
     Setting("warning_max_lines", 5, int, FIXED, note="per output (proposal)"),
     Setting("warning_max_chars", 600, int, FIXED, note="per output (proposal)"),
@@ -398,6 +400,16 @@ def load(vault_settings_path: str | None, machine_settings_path: str | None) -> 
     _apply_file(values, notices, vault_settings_path, VAULT)
     _apply_file(values, notices, machine_settings_path, MACHINE)
     return Loaded(values, tuple(notices))
+
+
+def stored_keys(vault_settings_path: str) -> frozenset[str] | None:
+    """Keys written in the vault settings file (empty when the file does
+    not exist); None when it cannot be read or is newer (nothing may be
+    added to it then)."""
+    try:
+        return frozenset(_read_file(vault_settings_path, VAULT) or {})
+    except _Unreadable:
+        return None
 
 
 def load_for(vault: str, workspace: paths.Workspace | None = None) -> Loaded:

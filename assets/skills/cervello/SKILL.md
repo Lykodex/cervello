@@ -72,6 +72,7 @@ Comandi separati, con lo stesso formato di file ma una parte sola: `record --fil
 - `note read <percorso>`: testo e impronta (`fingerprint`) della nota.
 - `note edit --file …` con `{"path": "notes/X.md", "fingerprint": "<impronta letta>", "changes": [{"old": "testo che c'è", "new": "testo nuovo"}], "repeat_key": "<facoltativo>"}`. Ogni `old` deve comparire nella nota esattamente una volta: se compare più volte, aggiungi un po' del testo vicino. Se la nota è cambiata dopo la lettura, l'esito è un conflitto: rileggi e rifai la modifica.
 - `note new --file …` con `{"path": "notes/Y.md", "text": "…"}`: crea una nota nuova, non sovrascrive mai una nota esistente.
+- `note move --file …` con `{"moves": [{"from": "{{KNOWLEDGE_DIR}}/A.md", "to": "{{KNOWLEDGE_DIR}}/tesi/A.md"}]}`: sposta una o più note senza toccarne il testo e, nello stesso passo, aggiorna i collegamenti che puntano a quelle note tramite il percorso (in `{{KNOWLEDGE_INDEX}}` e nelle altre note) e, se sposti un file di regole, anche la riga di rimando in `Memoria/Regole.md`. Non sovrascrive mai una nota che esiste già. Con `--preview` vedi prima cosa sposterebbe e quante righe cambierebbe. Se lo spostamento si ferma a metà, rilancia lo stesso file: esegue solo ciò che manca.
 - Esiti: `written`, `unchanged`, `conflict`, `error`. Con un conflitto o un errore la nota resta com'era: leggi `message`, sistema, riprova.
 - `{{SESSIONS}}` si scrive solo con `save`; `Memoria/Decisioni.md` e `Memoria/Archivio/` solo con `archive`.
 
@@ -93,7 +94,8 @@ Una regola è una correzione dell'utente che deve valere anche nelle sessioni fu
 ### Dove scriverla
 
 - **Vale ovunque:** in `Memoria/Regole.md`.
-- **Vale per un solo progetto:** nel file delle regole di quel progetto, nella sua cartella (ogni progetto ha la sua). In `Regole.md` resta soltanto un rimando.
+- **Vale per un solo progetto o argomento:** in `{{KNOWLEDGE_DIR}}/<argomento>/Regole.md`, con il dettaglio in `{{KNOWLEDGE_DIR}}/<argomento>/Regole-Dettaglio.md`; `<argomento>` è la cartella del progetto o dell'argomento (vedi «Una cartella per ogni progetto»). Lo stesso quando l'utente dice solo «questa regola vale per la tesi», senza nominare cartelle o file: sei tu a scegliere il percorso. Se i due file non ci sono ancora, li crei con `note new` (titoli `# Regole` e `# Regole - Dettaglio`). In `Memoria/Regole.md` resta soltanto la riga di rimando, una per progetto o argomento.
+- **Non sai se vale ovunque o solo lì?** Chiediglielo in una frase.
 
 ### Com'è fatta
 
@@ -160,7 +162,9 @@ In `Memoria/Regole-Dettaglio.md`, sotto lo stesso nome:
 ```
 
 - Se una regola cambia, scrivi la data di oggi in fondo alle date (`· 2026-10-23, 2026-12-09`); quelle vecchie restano.
-- Il rimando alle regole di un progetto è una sola riga in `Memoria/Regole.md`: `- Regole del progetto <nome>: <percorso del file di regole del progetto>`.
+- Il rimando alle regole di un progetto è una sola riga in `Memoria/Regole.md`: `- Regole del progetto <nome>: {{KNOWLEDGE_DIR}}/<argomento>/Regole.md`. Per un argomento che non è un progetto: `- Regole dell'argomento <nome>: …`.
+- Le regole di un progetto hanno la stessa forma e si scrivono nello stesso modo, nei due file della sua cartella; gli avvisi dell'esito valgono anche lì.
+- Il file `Regole.md` di un progetto non si divide mai, anche se supera il limite di lunghezza delle note: accorcia le regole (le condizioni e le eccezioni restano) e sposta i motivi lunghi nel file di dettaglio.
 
 ## Il segno nel file: come si scrive
 
@@ -183,6 +187,21 @@ In `Memoria/Regole-Dettaglio.md`, sotto lo stesso nome:
 - Una nota di collegamento dice quali due note unisce e perché; se un motivo non c'è, la nota non serve.
 - Se una scoperta smentisce una nota più vecchia, correggi anche quella: segno di cambiamento e fonte.
 - Se in `{{KNOWLEDGE_DIR}}/` l'utente ha già un suo ordine, rispettalo senza riorganizzare. Le viste in `{{VIEWS_DIR}}/` non sono note di conoscenza.
+
+## Una cartella per ogni progetto
+
+- Quando l'utente parla di un suo progetto (una tesi, un sito, un libro, un trasloco…), le note di quel progetto vanno in `{{KNOWLEDGE_DIR}}/<argomento>/`. Al posto di `<argomento>` va il nome effettivo della cartella: breve, in italiano, minuscolo, senza date (`{{KNOWLEDGE_DIR}}/tesi/`, `{{KNOWLEDGE_DIR}}/sito-pasticceria/`). La cartella nasce con la prima nota (`note new` con il percorso completo). Non serve che l'utente la chieda o la nomini.
+- Nell'indice `{{KNOWLEDGE_INDEX}}` anche queste note hanno la loro riga, con il percorso completo: `- [[{{KNOWLEDGE_DIR}}/tesi/<nome>]] — <riassunto>`.
+- Prima di lavorare su un progetto, guarda in `Memoria/Regole.md` se c'è la sua riga «Regole del progetto …»: se c'è, leggi quel file prima di fare altro, anche in una sessione nuova.
+- Per un argomento che non è un progetto (una passione, un tema di studio) non aprire subito una cartella: una nota sola resta dov'è. Quando sullo stesso argomento ci sono almeno tre note, proponi all'utente di raccoglierle in una cartella, dicendo quali note e con quale nome. Solo se dice di sì le sposti, tutte insieme, con `note move`.
+- Eccezione: se l'utente dà una regola su un argomento che non ha ancora la sua cartella, la cartella nasce con il file di regole. In quello stesso turno cerca le note dell'argomento che stanno fuori (anche una sola, per esempio `{{KNOWLEDGE_DIR}}/Acquario.md` quando nasce `{{KNOWLEDGE_DIR}}/acquario/`) e chiedi all'utente se spostarle nella cartella, dicendo quali. Se dice di sì, spostale con `note move` (l'indice si aggiorna da solo); se dice di no, restano dove sono. Senza il suo sì non spostare niente.
+
+## Lunghezza delle note
+
+- Le note hanno un limite di lunghezza: 6.500 caratteri, se l'utente non ha scelto un limite diverso. I file di `Memoria/`, l'indice e i file di dettaglio delle regole non contano.
+- La prima volta che scrivi una nota, l'esito di `note` te lo segnala (`notes.limit_intro`): dillo all'utente in una frase. Può tenerlo, sceglierne un altro (3.500, 6.500, 9.000 o un numero qualsiasi) o toglierlo. Per cambiarlo, lancia `python3 {{ENTRY}} settings note_limit <numero>`, con `0` per nessun limite. Può cambiarlo anche dopo, quando vuole.
+- Se dopo una scrittura la nota supera il limite, l'esito lo dice (`notes.over_limit`). Non fermarti: finisci il lavoro che stavi facendo, poi chiedi all'utente una volta sola se vuole dividerla. Se dice di no, non chiederlo più: per quella nota l'avviso non torna.
+- Se dice di sì, dividi per argomento, non per lunghezza: ogni nota nuova raccoglie le parti che parlano della stessa cosa. Il testo va trasferito così com'è: non elimini, non riassumi e non riscrivi niente. Crei le note nuove con `note new`, poi togli dalla nota di partenza le parti spostate con `note edit` e al loro posto lasci un collegamento; infine aggiorni l'indice.
 
 ## Note di persona
 
